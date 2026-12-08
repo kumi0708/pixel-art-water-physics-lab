@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GPU Physics Tests — Pixel Art Water Physics Lab</title>
+    <style>
+      body { background: #14181b; color: #d6dee2; font: 13px/1.5 ui-monospace, Menlo, monospace; padding: 16px; }
+      .pass { color: #5fd0c0; } .fail { color: #ff7b6b; } .info { color: #8a989f; }
+      table { border-collapse: collapse; } td, th { padding: 2px 10px; border-bottom: 1px solid #2f393f; text-align: left; vertical-align: top; }
+    </style>
+  </head>
+  <body>
+    <h1>GPU 物理テスト</h1>
+    <p class="info">WebGL2 上で GPU シミュレーションを実行し、物理的性質と CPU 参照実装との数値一致を検証します。</p>
+    <div id="summary">実行中…</div>
+    <table id="results"><thead><tr><th>結果</th><th>テスト</th><th>詳細</th></tr></thead><tbody></tbody></table>
+    <canvas id="gl" width="16" height="16" style="display:none"></canvas>
+    <script type="module" src="./src/gpu-test.ts"></script>
+  </body>
+</html>

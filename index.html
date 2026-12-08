@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="description" content="Three.js + WebGL2 によるピクセルアート風 3D 浅水流・地形侵食シミュレーター" />
+    <meta name="theme-color" content="#14181b" />
+    <title>Pixel Art Water Physics Lab</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="titlebar">
+        <h1>Pixel Art Water Physics Lab</h1>
+        <span class="subtitle">GPU Shallow Water · Virtual Pipes · Hydraulic Erosion</span>
+        <button id="panel-toggle" type="button" aria-controls="panel" aria-expanded="true">設定</button>
+      </header>
+      <main class="main">
+        <div class="viewport">
+          <canvas id="view"></canvas>
+          <div id="fatal" class="fatal" hidden></div>
+        </div>
+        <aside id="panel" class="panel" aria-label="設定パネル"></aside>
+      </main>
+      <footer id="status" class="statusbar"></footer>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
