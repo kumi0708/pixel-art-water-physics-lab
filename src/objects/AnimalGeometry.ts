@@ -1,15 +1,15 @@
 // 浜辺の動物（カニ・ウミガメ・カモメ）の低ポリゴンモデル。ローカル +X が進行方向、原点が足元。
 import * as THREE from 'three';
 
-export const PART = { body: 0, legL: 1, legR: 2, wingL: 3, wingR: 4, claw: 5, head: 6 } as const;
+export const PART = { body: 0, legL: 1, legR: 2, wingL: 3, wingR: 4, claw: 5, head: 6, tail: 7, bell: 8, tentacle: 9, fluke: 10 } as const;
 
-interface Piece {
+export interface Piece {
   geo: THREE.BufferGeometry;
   color: THREE.Color;
   part: number;
 }
 
-function at(geo: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1): THREE.BufferGeometry {
+export function at(geo: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1): THREE.BufferGeometry {
   const m = new THREE.Matrix4().compose(
     new THREE.Vector3(x, y, z),
     new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
@@ -18,7 +18,7 @@ function at(geo: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, 
   return geo.applyMatrix4(m);
 }
 
-function merge(pieces: Piece[]): THREE.BufferGeometry {
+export function merge(pieces: Piece[]): THREE.BufferGeometry {
   const pos: number[] = [];
   const nrm: number[] = [];
   const col: number[] = [];
@@ -45,8 +45,8 @@ function merge(pieces: Piece[]): THREE.BufferGeometry {
   return geo;
 }
 
-const BLACK = new THREE.Color(0, 0, 0);
-const WHITE = new THREE.Color(0.97, 0.97, 0.94);
+export const BLACK = new THREE.Color(0, 0, 0);
+export const WHITE = new THREE.Color(0.97, 0.97, 0.94);
 
 /** カニ：まるい甲羅、大きなはさみ、飛び出た目、左右 3 本ずつの脚（横歩きするので横向き = 進行方向） */
 export function createCrabGeometry(): THREE.BufferGeometry {

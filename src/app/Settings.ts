@@ -28,6 +28,7 @@ export type DebugView =
 export type PresetName = 'beach' | 'river' | 'damBreak' | 'mountain' | 'island' | 'sandbox' | 'erosionCanyon';
 
 export type WaterStyle = 'banded' | 'smooth';
+export type TimeOfDay = 'morning' | 'noon' | 'sunset' | 'night';
 
 export type TouchMode = 'brush' | 'camera';
 
@@ -81,6 +82,7 @@ export interface Settings {
   rendering: {
     resolutionHeight: number; // 0 = native
     cameraMode: CameraMode;
+    timeOfDay: TimeOfDay;
     reflection: boolean;
     transparency: number; // 0..1
     quantization: number; // 0 = off、それ以外はチャンネルあたりの階調数
@@ -137,6 +139,7 @@ export function createDefaultSettings(): Settings {
     rendering: {
       resolutionHeight: 360,
       cameraMode: 'isometric',
+      timeOfDay: 'sunset',
       reflection: true,
       transparency: 0.85,
       quantization: 0,

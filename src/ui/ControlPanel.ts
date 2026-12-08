@@ -1,5 +1,5 @@
 // 右側の設定パネル（技術検証用ダッシュボード）。DOM を直接組み立てる。
-import type { BrushMode, CameraMode, DebugView, PresetName, Settings } from '../app/Settings';
+import type { BrushMode, CameraMode, DebugView, PresetName, Settings, TimeOfDay } from '../app/Settings';
 import { GRID_SIZES, MORPH_FACTORS, QUALITY_ORDER, QUALITY_PRESETS, RESOLUTION_MODES, type QualityName } from '../app/Config';
 import { PRESET_DESCRIPTIONS, PRESET_LABELS } from '../terrain/TerrainPresets';
 import { DEBUG_VIEWS } from '../debug/DebugRenderer';
@@ -294,6 +294,13 @@ export class ControlPanel {
     ];
     this.select(body, 'Camera Mode', cams, () => r.cameraMode, (v) => (r.cameraMode = v));
     this.buttons(body, [{ label: 'Reset Camera', onClick: () => this.actions.resetCamera() }]);
+    const times: { value: TimeOfDay; label: string }[] = [
+      { value: 'morning', label: '朝（Morning）' },
+      { value: 'noon', label: '昼（Noon）' },
+      { value: 'sunset', label: '夕焼け（Sunset）' },
+      { value: 'night', label: '夜（Night）' },
+    ];
+    this.select(body, 'Time of Day', times, () => r.timeOfDay, (v) => (r.timeOfDay = v));
     this.checkbox(body, 'Enable Reflection', () => r.reflection, (v) => (r.reflection = v));
     this.slider(body, 'Water Transparency', { min: 0, max: 1, step: 0.05, get: () => r.transparency, set: (v) => (r.transparency = v) });
     this.select(

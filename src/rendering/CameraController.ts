@@ -5,6 +5,8 @@ import { WORLD_SIZE } from '../app/Config';
 import { quantizeOrthoHeight, snapCameraToPixelGrid } from './PixelPerfectCamera';
 
 const DEG = Math.PI / 180;
+/** 等角投影モードの俯角。低めにして水平線側（空）も見えるようにする */
+export const ISO_PITCH = 24 * DEG;
 
 export class CameraController {
   readonly ortho: THREE.OrthographicCamera;
@@ -36,7 +38,7 @@ export class CameraController {
 
   setMode(mode: CameraMode): void {
     this.mode = mode;
-    if (mode === 'isometric') this.pitch = 30 * DEG;
+    if (mode === 'isometric') this.pitch = ISO_PITCH;
     if (mode === 'topDown') this.pitch = 90 * DEG;
     if (mode === 'perspective') this.pitch = Math.min(Math.max(this.pitch, 20 * DEG), 60 * DEG);
     if (mode === 'freeOrbit') this.pitch = Math.min(this.pitch, this.orbitPitch.max);

@@ -12,6 +12,8 @@ uniform vec4 uBrushCursor;    // (x, z, 半径, 表示)
 uniform float uBrushHardness;
 uniform float uPixelWorld;    // 低解像度 1 画素のワールド上の大きさ
 uniform float uMorph;         // 表示用：Morphological Factor
+uniform vec3 uSkyColor;       // 水面に映る空の色（時間帯）
+uniform vec3 uSunColor;       // 太陽光の色（時間帯）
 
 ivec2 cellOf(vec2 xz) {
   return clamp(ivec2(floor(xz / uCell)), ivec2(0), uGrid - 1);

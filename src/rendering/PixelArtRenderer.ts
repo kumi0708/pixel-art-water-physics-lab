@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import vert from '../shaders/postprocess/pixel.vert?raw';
 import frag from '../shaders/postprocess/pixel.frag?raw';
+import type { TimeOfDayLook } from './TimeOfDay';
 
 export interface PixelLayout {
   /** 低解像度の描画サイズ */
@@ -31,7 +32,8 @@ export function computePixelLayout(canvasW: number, canvasH: number, targetHeigh
 export class PixelArtRenderer {
   readonly target: THREE.WebGLRenderTarget;
   layout: PixelLayout = computePixelLayout(640, 360, 360);
-  readonly clearColor = new THREE.Color(0.36, 0.44, 0.41);
+  /** 透明（alpha 0）で消去し、何も描かれなかった画素には最終パスで空を描く */
+  readonly clearColor = new THREE.Color(0, 0, 0);
   private readonly postScene = new THREE.Scene();
   private readonly postCamera = new THREE.Camera();
   private readonly postMaterial: THREE.ShaderMaterial;
@@ -54,6 +56,17 @@ export class PixelArtRenderer {
         uLowRes: { value: new THREE.Vector2(640, 360) },
         uLevels: { value: 0 },
         uDither: { value: 0 },
+        uTime: { value: 0 },
+        uSkyOffset: { value: 0 },
+        uSkyTop: { value: new THREE.Color() },
+        uSkyHorizon: { value: new THREE.Color() },
+        uCloud: { value: new THREE.Color() },
+        uSunDisc: { value: new THREE.Color() },
+        uSunScreen: { value: new THREE.Vector2(0.8, 0.6) },
+        uStars: { value: 0 },
+        uGradeLit: { value: new THREE.Color(1, 1, 1) },
+        uGradeShade: { value: new THREE.Color(1, 1, 1) },
+        uGradeOn: { value: 1 },
       },
       depthTest: false,
       depthWrite: false,
@@ -79,10 +92,26 @@ export class PixelArtRenderer {
     this.postMaterial.uniforms.uDither.value = dithering ? 1 : 0;
   }
 
+  /** 時間帯の空と色調を設定する（grade = false ならデバッグ表示用に色調を掛けない） */
+  setLook(look: TimeOfDayLook, time: number, cameraYaw: number, grade: boolean): void {
+    const u = this.postMaterial.uniforms;
+    u.uTime.value = time;
+    u.uSkyOffset.value = cameraYaw / (Math.PI * 2);
+    (u.uSkyTop.value as THREE.Color).copy(look.skyTop);
+    (u.uSkyHorizon.value as THREE.Color).copy(look.skyHorizon);
+    (u.uCloud.value as THREE.Color).copy(look.cloud);
+    (u.uSunDisc.value as THREE.Color).copy(look.sunDisc);
+    (u.uSunScreen.value as THREE.Vector2).copy(look.sunScreen);
+    u.uStars.value = look.stars;
+    (u.uGradeLit.value as THREE.Color).copy(look.gradeLit);
+    (u.uGradeShade.value as THREE.Color).copy(look.gradeShade);
+    u.uGradeOn.value = grade ? 1 : 0;
+  }
+
   /** シーンを低解像度で描き、画面へ拡大する */
   render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): void {
     renderer.setRenderTarget(this.target);
-    renderer.setClearColor(this.clearColor, 1);
+    renderer.setClearColor(this.clearColor, 0);
     renderer.clear(true, true, false);
     renderer.render(scene, camera);
 

@@ -87,11 +87,19 @@ function beach(grid: number, p: TerrainParams): TerrainData {
     count: 170,
     accept: (x, z, h) => h > 0.45 && x < W * 0.47 && b.channelAt(x, z) === 0,
     kinds: [
-      ['bush', 0.45],
-      ['agave', 0.25],
-      ['cactus', 0.15],
-      ['grass', 0.15],
+      ['bush', 0.35],
+      ['hibiscus', 0.25],
+      ['agave', 0.15],
+      ['grass', 0.25],
     ],
+  });
+  // 浜の後ろに並ぶヤシの木
+  b.scatterPlants({
+    count: 16,
+    accept: (x, z, h) => h > 0.35 && h < 1.6 && x > W * 0.3 && x < W * 0.62 && b.channelAt(x, z) === 0,
+    kinds: [['palm', 1]],
+    clusterRadius: 2.2,
+    minSpacing: 1.3,
   });
   // 川岸の草（水面への映り込み用）
   b.scatterPlants({
@@ -145,10 +153,10 @@ function river(grid: number, p: TerrainParams): TerrainData {
     count: 200,
     accept: (x, z, h) => h > 0.3 && b.channelAt(x, z) < 0.2 && x < W * 0.82,
     kinds: [
-      ['bush', 0.45],
+      ['bush', 0.4],
       ['grass', 0.35],
-      ['agave', 0.1],
-      ['cactus', 0.1],
+      ['hibiscus', 0.15],
+      ['palm', 0.1],
     ],
   });
   return b.finish({
@@ -272,11 +280,13 @@ function island(grid: number, p: TerrainParams): TerrainData {
     count: 200,
     accept: (_x, _z, h) => h > 0.5,
     kinds: [
-      ['bush', 0.4],
-      ['grass', 0.25],
-      ['agave', 0.2],
-      ['cactus', 0.15],
+      ['bush', 0.3],
+      ['grass', 0.2],
+      ['hibiscus', 0.2],
+      ['agave', 0.1],
+      ['palm', 0.2],
     ],
+    minSpacing: 0.7,
   });
   return b.finish({ seaEdges: [1, 1, 1, 1], waveDirection: 200, rivers: [], dam: null, focus: { x: cx, z: cz } });
 }

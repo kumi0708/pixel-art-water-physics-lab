@@ -1,4 +1,4 @@
-// 低ポリゴンの植物（サボテン・低木・草・アガベ）をプロシージャル生成する
+// 低ポリゴンの植物（ヤシ・ハイビスカス・サボテン・低木・草・アガベ）をプロシージャル生成する
 import * as THREE from 'three';
 import type { PropPlacement } from '../terrain/TerrainData';
 import { Rng } from '../terrain/Noise';
@@ -85,6 +85,79 @@ function agave(rng: Rng): PlantPart[] {
   return parts;
 }
 
+/** ヤシの木：傾いて少し曲がった幹、垂れ下がる葉、ココナッツ */
+function palm(rng: Rng): PlantPart[] {
+  const parts: PlantPart[] = [];
+  const trunk = new THREE.Color(0.55, 0.4, 0.28);
+  const ring = new THREE.Color(0.45, 0.32, 0.22);
+  const leaf = new THREE.Color(0.26, 0.6, 0.3);
+  const leafDark = new THREE.Color(0.18, 0.46, 0.26);
+  const h = rng.range(1.6, 2.3);
+  const lean = rng.range(0.15, 0.35);
+  const dirA = rng.range(0, Math.PI * 2);
+  const segs = 5;
+  let x = 0;
+  let y = 0;
+  let z = 0;
+  for (let k = 0; k < segs; k++) {
+    const t = (k + 0.5) / segs;
+    // 上に行くほど傾きが強くなる
+    const tilt = lean * (0.4 + t);
+    const len = h / segs;
+    const dx = Math.cos(dirA) * Math.sin(tilt) * len;
+    const dz = Math.sin(dirA) * Math.sin(tilt) * len;
+    const dy = Math.cos(tilt) * len;
+    const geo = new THREE.CylinderGeometry(0.06 - k * 0.006, 0.075 - k * 0.006, len * 1.02, 6);
+    const q = new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(dx, dy, dz).normalize());
+    geo.applyQuaternion(q);
+    geo.translate(x + dx / 2, y + dy / 2, z + dz / 2);
+    parts.push({ geometry: geo, color: k % 2 === 0 ? trunk : ring, sway: 0.03 + t * 0.05 });
+    x += dx;
+    y += dy;
+    z += dz;
+  }
+  const top = new THREE.Vector3(x, y, z);
+  const n = rng.int(6, 8);
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2 + rng.range(-0.2, 0.2);
+    const len = rng.range(0.75, 1.0);
+    // 葉：平たい円錐を外へ倒し、先端を垂らす（2 枚つなぎ）
+    for (let s = 0; s < 2; s++) {
+      const geo = new THREE.ConeGeometry(0.11 - s * 0.03, len * 0.55, 3);
+      geo.scale(1, 1, 0.22);
+      geo.translate(0, (len * 0.55) / 2, 0);
+      const droop = s === 0 ? 1.15 : 1.9;
+      const qq = new THREE.Quaternion().setFromAxisAngle(UP, -a).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -droop));
+      geo.applyQuaternion(qq);
+      const off = s === 0 ? 0 : len * 0.5;
+      const ox = Math.cos(a) * Math.sin(1.15) * off;
+      const oz = Math.sin(a) * Math.sin(1.15) * off;
+      const oy = Math.cos(1.15) * off;
+      geo.translate(top.x + ox, top.y + oy, top.z + oz);
+      parts.push({ geometry: geo, color: k % 2 === 0 ? leaf : leafDark, sway: 0.16 + s * 0.1 });
+    }
+  }
+  const coco = new THREE.Color(0.42, 0.3, 0.16);
+  for (let k = 0; k < rng.int(2, 3); k++) {
+    const a = rng.range(0, Math.PI * 2);
+    parts.push({ geometry: placed(new THREE.IcosahedronGeometry(0.07, 0), new THREE.Vector3(top.x + Math.cos(a) * 0.08, top.y - 0.08, top.z + Math.sin(a) * 0.08), new THREE.Euler()), color: coco, sway: 0.06 });
+  }
+  return parts;
+}
+
+/** ハイビスカス：濃い緑の茂みに赤・ピンク・黄色の花 */
+function hibiscus(rng: Rng): PlantPart[] {
+  const parts = bush(rng).map((p) => ({ ...p, color: new THREE.Color(0.17 + rng.range(-0.03, 0.03), 0.42 + rng.range(-0.04, 0.04), 0.24) }));
+  const palette = [new THREE.Color(0.95, 0.25, 0.35), new THREE.Color(1.0, 0.55, 0.7), new THREE.Color(1.0, 0.82, 0.3)];
+  const flower = palette[rng.int(0, 2)];
+  for (let k = 0; k < rng.int(3, 5); k++) {
+    const a = rng.range(0, Math.PI * 2);
+    const r = rng.range(0.12, 0.26);
+    parts.push({ geometry: placed(new THREE.IcosahedronGeometry(0.055, 0), new THREE.Vector3(Math.cos(a) * r, rng.range(0.2, 0.42), Math.sin(a) * r), new THREE.Euler()), color: flower, sway: 0.08 });
+  }
+  return parts;
+}
+
 /** 植物 1 本分の部品（ローカル座標、原点が根元） */
 export function createPlantParts(p: PropPlacement): PlantPart[] {
   const rng = new Rng(p.seed);
@@ -97,5 +170,9 @@ export function createPlantParts(p: PropPlacement): PlantPart[] {
       return grass(rng);
     case 'agave':
       return agave(rng);
+    case 'palm':
+      return palm(rng);
+    case 'hibiscus':
+      return hibiscus(rng);
   }
 }

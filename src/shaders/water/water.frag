@@ -1,5 +1,6 @@
 // 水面：深さによる色と透明度、シミュレーションの水面高から求めた法線、平面反射、泡
-// 配色・泡のレース・反射の行ずらしは godot-pixel-beach-water（MIT, MadManBroz）shaders.gd を参考に改変
+// 泡のレース・反射の行ずらしは godot-pixel-beach-water（MIT, MadManBroz）shaders.gd を参考に改変。
+// 配色は独自の南国ラグーン（浅瀬は透き通った水色、深みは藍色）で、空の色（時間帯）を映す
 uniform float uTransparency;
 uniform float uBanded;
 uniform sampler2D uReflTex;
@@ -20,10 +21,10 @@ float surfaceAt(vec2 xz) {
 }
 
 vec3 depthColor(float k) {
-  vec3 c = mix(vec3(0.70, 0.85, 0.68), vec3(0.47, 0.79, 0.65), smoothstep(0.0, 0.25, k));
-  c = mix(c, vec3(0.23, 0.76, 0.68), smoothstep(0.2, 0.55, k));
-  c = mix(c, vec3(0.11, 0.60, 0.58), smoothstep(0.5, 0.85, k));
-  c = mix(c, vec3(0.07, 0.45, 0.47), smoothstep(0.82, 1.0, k));
+  vec3 c = mix(vec3(0.74, 0.97, 0.93), vec3(0.42, 0.9, 0.9), smoothstep(0.0, 0.25, k));
+  c = mix(c, vec3(0.16, 0.74, 0.86), smoothstep(0.2, 0.55, k));
+  c = mix(c, vec3(0.1, 0.48, 0.78), smoothstep(0.5, 0.85, k));
+  c = mix(c, vec3(0.12, 0.27, 0.6), smoothstep(0.82, 1.0, k));
   return c;
 }
 
@@ -36,10 +37,11 @@ void main() {
   float foam = W.g;
 
   // 1. 深さによる色（光の吸収）。帯状モードではピクセルアート向けに段階化する
-  float k = 1.0 - exp(-d * 1.7);
+  float k = 1.0 - exp(-d * 1.1);
   if (uBanded > 0.5) k = (floor(k * 5.0) + 0.5) / 5.0;
   vec3 c = depthColor(k);
-  float a = mix(0.2, 0.8, smoothstep(0.0, 1.0, k)) * smoothstep(0.004, 0.03, d);
+  // 透明度の高い水（浅瀬の海底や魚が透けて見える）
+  float a = mix(0.08, 0.8, smoothstep(0.12, 1.0, k)) * smoothstep(0.004, 0.03, d);
 
   // 2. 法線：近傍の水面高（地形 + 水深）の差分
   float e = uCell;
@@ -51,18 +53,19 @@ void main() {
   float eta = surfaceAt(xz);
   // 波の山は明るく、谷は暗く（静水面 = 海面 0 との差）
   c = mix(c, c * vec3(0.78, 0.86, 0.9), clamp(-eta * 2.2, 0.0, 0.45) * smoothstep(0.25, 0.6, d));
-  c = mix(c, vec3(0.56, 0.88, 0.8), clamp(eta * 2.0, 0.0, 0.4) * smoothstep(0.25, 0.6, d));
+  c = mix(c, vec3(0.6, 0.95, 0.95), clamp(eta * 2.0, 0.0, 0.4) * smoothstep(0.25, 0.6, d));
 
   vec3 V = uPerspective > 0.5 ? normalize(uCameraPos - vWorld) : normalize(uViewDir);
   vec3 L = normalize(uLightDir);
   float lit = clamp(dot(n, L), 0.0, 1.0);
   c *= uBanded > 0.5 ? (lit > 0.75 ? 1.08 : (lit > 0.5 ? 0.94 : 0.8)) : 0.7 + 0.4 * lit;
   float fres = pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 4.0);
-  c = mix(c, vec3(0.82, 0.95, 0.92), clamp(fres * 2.2, 0.0, 0.7));
-  a = mix(a, 0.95, clamp(fres * 1.5, 0.0, 0.6));
+  // 空の色の映り込み（低いアングルほど強いが、水の色が濁らないよう上限を抑える）
+  c = mix(c, uSkyColor, clamp(fres * 1.5, 0.0, 0.38));
+  a = mix(a, 0.95, clamp(fres * 1.2, 0.0, 0.45));
   vec3 R = reflect(-V, n);
   float sp = max(dot(R, L), 0.0);
-  c += vec3(0.25, 0.3, 0.28) * pow(sp, 18.0);
+  c += uSunColor * 0.3 * pow(sp, 18.0);
 
   vec2 px = floor(gl_FragCoord.xy);
 
@@ -107,7 +110,7 @@ void main() {
   }
   // 太陽のきらめき
   if (pow(sp, 260.0) > 0.5 && hash21(px + floor(uTime * 6.0)) > 0.5) {
-    c = vec3(1.0);
+    c = mix(vec3(1.0), uSunColor, 0.4);
     a = 1.0;
   }
 

@@ -15,7 +15,7 @@ import { WaterMesh } from '../water/WaterMesh';
 import { ReflectionRenderer } from '../water/ReflectionRenderer';
 import { PropMesh } from '../objects/PropMesh';
 import { PixelArtRenderer } from '../rendering/PixelArtRenderer';
-import { CameraController } from '../rendering/CameraController';
+import { CameraController, ISO_PITCH } from '../rendering/CameraController';
 import { createSceneUniforms, type SceneUniforms } from '../rendering/SceneUniforms';
 import { WorldPicking } from '../interaction/WorldPicking';
 import { InputController } from '../interaction/InputController';
@@ -25,6 +25,8 @@ import { PerformanceMonitor } from '../debug/PerformanceMonitor';
 import { ControlPanel } from '../ui/ControlPanel';
 import { StatusBar } from '../ui/StatusBar';
 import { AnimalSystem } from '../objects/AnimalSystem';
+import { SeaLifeSystem } from '../objects/SeaLifeSystem';
+import { timeOfDayLook } from '../rendering/TimeOfDay';
 
 /** グリッドに依存する GPU リソース一式（グリッド変更・リセット時に作り直す） */
 interface World {
@@ -36,6 +38,7 @@ interface World {
   water: WaterMesh;
   props: PropMesh;
   animals: AnimalSystem;
+  seaLife: SeaLifeSystem;
   arrows: FlowArrows;
   picking: WorldPicking;
   resources: ResourceManager;
@@ -194,7 +197,10 @@ export class Application {
     const picking = new WorldPicking(grid, cell, surface);
     picking.setInitial(data.height, data.water);
     const animals = resources.track(new AnimalSystem(data, picking, shared, s.terrain.seed));
-    scene.add(animals.group);
+    const seaLife = resources.track(new SeaLifeSystem(data, picking, shared, s.terrain.seed));
+    // イルカの着水はシミュレーションへの水の盛り上がりとして加える（波紋と泡は物理から生まれる）
+    seaLife.onSplash = (x, z, size) => sim.addImpulse(x, z, size, 0.16 * size);
+    scene.add(animals.group, seaLife.group);
     let initialWater = 0;
     for (let k = 0; k < data.water.length; k++) initialWater += data.water[k];
     initialWater *= cell * cell;
@@ -207,6 +213,7 @@ export class Application {
       water,
       props,
       animals,
+      seaLife,
       arrows,
       picking,
       resources,
@@ -233,12 +240,20 @@ export class Application {
   }
 
   private resetCamera(): void {
-    const f = this.world.data.focus;
-    this.camera.focus(f.x, f.z);
-    this.camera.yaw = (45 * Math.PI) / 180;
-    this.camera.orthoHeight = 26;
-    this.camera.distance = 40;
-    this.camera.pitch = this.settings.rendering.cameraMode === 'topDown' ? Math.PI / 2 : (32 * Math.PI) / 180;
+    const data = this.world.data;
+    // 海側から陸を見る：海境界（N=−Z, E=+X, S=+Z, W=−X）の外向き方向の平均にカメラを置き、
+    // 少し斜めにずらして奥行きを出す。海が全周（島）や無い場合は南西寄りから
+    const [n, e, so, wst] = data.seaEdges;
+    const sx = e - wst;
+    const sz = so - n;
+    const base = Math.hypot(sx, sz) > 0.1 ? Math.atan2(sx, sz) : (200 * Math.PI) / 180;
+    this.camera.yaw = base + (28 * Math.PI) / 180;
+    // 注視点は海側へ寄せて、手前に浅瀬（魚やサンゴ）が見えるようにする
+    const toSea = Math.hypot(sx, sz) > 0.1 ? 6 : 0;
+    this.camera.focus(data.focus.x + Math.sin(base) * toSea, data.focus.z + Math.cos(base) * toSea);
+    this.camera.orthoHeight = 23;
+    this.camera.distance = 30;
+    this.camera.pitch = this.settings.rendering.cameraMode === 'topDown' ? Math.PI / 2 : ISO_PITCH;
     this.camera.setMode(this.settings.rendering.cameraMode);
   }
 
@@ -342,13 +357,22 @@ export class Application {
     if (bp) u.uBrushCursor.value.set(bp.x, bp.z, s.brush.radius, 1);
     else u.uBrushCursor.value.w = 0;
 
+    {
+      const look = timeOfDayLook(s.rendering.timeOfDay);
+      u.uLightDir.value.copy(look.lightDir);
+      u.uSkyColor.value.copy(look.skyReflect);
+      u.uSunColor.value.copy(look.sun);
+    }
     const view = debugViewInfo(s.debug.view);
     w.terrain.setDebug(view.mode, new THREE.Vector4(view.range[0], view.range[1], 1, 0));
     const finalView = view.mode === 0;
     w.water.group.visible = finalView;
     w.props.mesh.visible = finalView;
     w.animals.group.visible = finalView;
-    w.animals.update(s.simulation.playing ? dt * s.simulation.speed : 0, this.brush.position, this.brush.active);
+    w.seaLife.group.visible = finalView;
+    const lifeDt = s.simulation.playing ? dt * s.simulation.speed : 0;
+    w.animals.update(lifeDt, this.brush.position, this.brush.active);
+    w.seaLife.update(lifeDt, this.brush.position, this.brush.active);
     w.arrows.mesh.visible = view.arrows;
     w.terrain.setWireframe(s.rendering.wireframe);
     w.water.setWireframe(s.rendering.wireframe);
@@ -366,6 +390,9 @@ export class Application {
     wu.uReflEnabled.value = reflect ? 1 : 0;
     if (reflect) this.reflection.render(this.renderer, w.scene, cam, [w.water.group, w.arrows.mesh], u, wu);
 
+    // 時間帯：光の向き・空の色・色調
+    const look = timeOfDayLook(s.rendering.timeOfDay);
+    this.pixel.setLook(look, nowMs / 1000, this.camera.yaw, finalView);
     this.pixel.setColorOptions(s.rendering.quantization, s.rendering.dithering);
     this.pixel.render(this.renderer, w.scene, cam);
 

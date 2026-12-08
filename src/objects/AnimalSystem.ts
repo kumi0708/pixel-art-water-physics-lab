@@ -6,24 +6,17 @@ import { WORLD_SIZE } from '../app/Config';
 import type { TerrainData } from '../terrain/TerrainData';
 import type { WorldPicking } from '../interaction/WorldPicking';
 import { Rng } from '../terrain/Noise';
-import { createSceneMaterial, type SceneUniforms } from '../rendering/SceneUniforms';
+import type { SceneUniforms } from '../rendering/SceneUniforms';
 import { createCrabGeometry, createGullGeometry, createTurtleGeometry } from './AnimalGeometry';
-import animalVert from '../shaders/objects/animal.vert?raw';
-import animalFrag from '../shaders/objects/animal.frag?raw';
+import { AnimalGroup, HEIGHT_MODE, type CreatureInstance } from './AnimalGroup';
 
 type Kind = 'crab' | 'turtle' | 'gull';
 
-interface Animal {
+interface Animal extends CreatureInstance {
   kind: Kind;
-  x: number;
-  z: number;
-  heading: number;
   speed: number;
-  phase: number;
-  scale: number;
   /** 行動の残り時間 */
   timer: number;
-  moving: number;
   /** カモメ：旋回の中心と半径 */
   cx: number;
   cz: number;
@@ -38,53 +31,9 @@ const PARAMS: Record<Kind, { walk: number; run: number; count: number }> = {
   gull: { walk: 2.2, run: 2.2, count: 5 },
 };
 
-class AnimalGroup {
-  readonly mesh: THREE.Mesh;
-  readonly animals: Animal[] = [];
-  private readonly pose: THREE.InstancedBufferAttribute;
-  private readonly info: THREE.InstancedBufferAttribute;
-  private readonly material: THREE.ShaderMaterial;
-
-  constructor(geometry: THREE.InstancedBufferGeometry, capacity: number, shared: SceneUniforms, name: string) {
-    // 毎フレーム書き換えるバッファは最初に 1 回だけ確保する
-    this.pose = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(THREE.DynamicDrawUsage);
-    this.info = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(THREE.DynamicDrawUsage);
-    geometry.setAttribute('aPose', this.pose);
-    geometry.setAttribute('aInfo', this.info);
-    geometry.instanceCount = 0;
-    this.material = createSceneMaterial(name, animalVert, animalFrag, shared, {}, { side: THREE.DoubleSide });
-    this.mesh = new THREE.Mesh(geometry, this.material);
-    this.mesh.frustumCulled = false;
-    this.mesh.name = name;
-  }
-
-  upload(): void {
-    const p = this.pose.array as Float32Array;
-    const f = this.info.array as Float32Array;
-    this.animals.forEach((a, i) => {
-      p[i * 4] = a.x;
-      p[i * 4 + 1] = a.z;
-      p[i * 4 + 2] = a.heading;
-      p[i * 4 + 3] = a.phase;
-      f[i * 4] = a.scale;
-      f[i * 4 + 1] = a.kind === 'gull' ? a.altitude : 0;
-      f[i * 4 + 2] = a.moving;
-      f[i * 4 + 3] = a.kind === 'turtle' ? 1 : 0;
-    });
-    this.pose.needsUpdate = true;
-    this.info.needsUpdate = true;
-    (this.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = this.animals.length;
-  }
-
-  dispose(): void {
-    this.mesh.geometry.dispose();
-    this.material.dispose();
-  }
-}
-
 export class AnimalSystem {
   readonly group = new THREE.Group();
-  private readonly groups: Record<Kind, AnimalGroup>;
+  private readonly groups: Record<Kind, AnimalGroup<Animal>>;
   private readonly rng: Rng;
   private readonly picking: WorldPicking;
   /** 一時停止中は止まる動物用の時計 */
@@ -94,16 +43,16 @@ export class AnimalSystem {
     this.picking = picking;
     this.rng = new Rng(seed * 31 + 5);
     this.groups = {
-      crab: new AnimalGroup(createCrabGeometry() as THREE.InstancedBufferGeometry, PARAMS.crab.count, shared, 'crabs'),
-      turtle: new AnimalGroup(createTurtleGeometry() as THREE.InstancedBufferGeometry, PARAMS.turtle.count, shared, 'turtles'),
-      gull: new AnimalGroup(createGullGeometry() as THREE.InstancedBufferGeometry, PARAMS.gull.count, shared, 'gulls'),
+      crab: new AnimalGroup<Animal>(createCrabGeometry() as THREE.InstancedBufferGeometry, PARAMS.crab.count, shared, 'crabs'),
+      turtle: new AnimalGroup<Animal>(createTurtleGeometry() as THREE.InstancedBufferGeometry, PARAMS.turtle.count, shared, 'turtles'),
+      gull: new AnimalGroup<Animal>(createGullGeometry() as THREE.InstancedBufferGeometry, PARAMS.gull.count, shared, 'gulls'),
     };
     for (const g of Object.values(this.groups)) this.group.add(g.mesh);
     this.spawn(data);
   }
 
   get count(): number {
-    return Object.values(this.groups).reduce((s, g) => s + g.animals.length, 0);
+    return Object.values(this.groups).reduce((s, g) => s + g.items.length, 0);
   }
 
   /** 波打ち際（乾いた低い砂地で、近くに水がある場所）を探す */
@@ -142,6 +91,10 @@ export class AnimalSystem {
       radius: this.rng.range(3, 7),
       altitude: this.rng.range(3.5, 6),
       scared: 0,
+      alt: 0,
+      mode: kind === 'crab' ? HEIGHT_MODE.ground : kind === 'turtle' ? HEIGHT_MODE.floatWhenWet : HEIGHT_MODE.fly,
+      tilt: 0,
+      tint: new THREE.Color(1, 1, 1),
     };
   }
 
@@ -151,12 +104,12 @@ export class AnimalSystem {
     const crabCount = hasSea ? PARAMS.crab.count : Math.floor(PARAMS.crab.count / 2);
     for (let k = 0; k < crabCount; k++) {
       const p = this.findShore(data, 0.02, 0.7);
-      if (p) this.groups.crab.animals.push(this.make('crab', p.x, p.z));
+      if (p) this.groups.crab.add(this.make('crab', p.x, p.z));
     }
     if (!hasSea) return;
     for (let k = 0; k < PARAMS.turtle.count; k++) {
       const p = this.findShore(data, 0.02, 0.5);
-      if (p) this.groups.turtle.animals.push(this.make('turtle', p.x, p.z));
+      if (p) this.groups.turtle.add(this.make('turtle', p.x, p.z));
     }
     // カモメは陸地の上を旋回する
     const land = this.findShore(data, 0.0, 3) ?? { x: data.focus.x, z: data.focus.z };
@@ -165,7 +118,7 @@ export class AnimalSystem {
       g.cx = Math.min(Math.max(g.x, 6), WORLD_SIZE - 6);
       g.cz = Math.min(Math.max(g.z, 6), WORLD_SIZE - 6);
       g.phase = this.rng.range(0, Math.PI * 2);
-      this.groups.gull.animals.push(g);
+      this.groups.gull.add(g);
     }
   }
 
@@ -186,9 +139,9 @@ export class AnimalSystem {
     const step = Math.min(dt, 0.05);
     this.time += step;
     const time = this.time;
-    for (const a of this.groups.crab.animals) this.updateWalker(a, step, brush, brushActive);
-    for (const a of this.groups.turtle.animals) this.updateWalker(a, step, brush, brushActive);
-    for (const a of this.groups.gull.animals) this.updateGull(a, step, time);
+    for (const a of this.groups.crab.items) this.updateWalker(a, step, brush, brushActive);
+    for (const a of this.groups.turtle.items) this.updateWalker(a, step, brush, brushActive);
+    for (const a of this.groups.gull.items) this.updateGull(a, step, time);
     for (const g of Object.values(this.groups)) g.upload();
   }
 
@@ -262,6 +215,7 @@ export class AnimalSystem {
     a.z = a.cz + Math.sin(t) * a.radius;
     a.heading = t + Math.PI / 2;
     a.altitude = 4.5 + Math.sin(time * 0.3 + a.cz) * 1.2;
+    a.alt = a.altitude;
     a.moving = 1;
   }
 

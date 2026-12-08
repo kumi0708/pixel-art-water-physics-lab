@@ -17,6 +17,10 @@ export interface SceneUniforms {
   uBrushHardness: THREE.IUniform<number>;
   uPixelWorld: THREE.IUniform<number>;
   uMorph: THREE.IUniform<number>;
+  /** 水面に映る空の色（時間帯） */
+  uSkyColor: THREE.IUniform<THREE.Color>;
+  /** 太陽光の色（時間帯） */
+  uSunColor: THREE.IUniform<THREE.Color>;
 }
 
 export function createSceneUniforms(grid: number, cell: number): SceneUniforms {
@@ -34,6 +38,8 @@ export function createSceneUniforms(grid: number, cell: number): SceneUniforms {
     uBrushHardness: { value: 0.5 },
     uPixelWorld: { value: 0.05 },
     uMorph: { value: 12 },
+    uSkyColor: { value: new THREE.Color(0.82, 0.95, 0.92) },
+    uSunColor: { value: new THREE.Color(1, 1, 0.95) },
   };
 }
 

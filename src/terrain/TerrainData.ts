@@ -8,7 +8,7 @@ export interface RiverSource {
   rate: number;
 }
 
-export type PlantKind = 'cactus' | 'bush' | 'grass' | 'agave';
+export type PlantKind = 'cactus' | 'bush' | 'grass' | 'agave' | 'palm' | 'hibiscus';
 
 export interface PropPlacement {
   kind: PlantKind;
