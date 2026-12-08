@@ -6,26 +6,19 @@ import type { PresetName } from '../app/Settings';
 import { Noise2D, lerp, smoothstep as ss } from './Noise';
 import { TerrainBuilder, type TerrainParams } from './TerrainGenerator';
 import type { TerrainData } from './TerrainData';
+import { t, type MessageKey } from '../i18n/i18n';
 
-export const PRESET_LABELS: Record<PresetName, string> = {
-  beach: 'Beach',
-  river: 'River',
-  damBreak: 'Dam Break',
-  mountain: 'Mountain',
-  island: 'Island',
-  sandbox: 'Sandbox',
-  erosionCanyon: 'Erosion Canyon',
-};
+/** プリセットの表示名（現在の言語） */
+export function presetLabel(name: PresetName): string {
+  return t(`preset.${name}` as MessageKey);
+}
 
-export const PRESET_DESCRIPTIONS: Record<PresetName, string> = {
-  beach: '砂丘・砂州・波打ち際・岩。東側の海から波が寄せ、西から川が流れ込む',
-  river: '高低差のある蛇行河川が海へ注ぐ',
-  damBreak: '西側の貯水池を岩のダムがせき止めている。「Remove Dam」で決壊',
-  mountain: '急峻な山地。山頂付近の湧水が谷を流れ下る',
-  island: '四方を海に囲まれた島。全周から波が届く',
-  sandbox: '平坦な砂地。ブラシで自由に編集する',
-  erosionCanyon: '柔らかい砂の台地に強い流れを当て、谷が刻まれる様子を見る',
-};
+/** プリセットの説明（現在の言語） */
+export function presetDescription(name: PresetName): string {
+  return t(`presetDesc.${name}` as MessageKey);
+}
+
+export const PRESET_NAMES: PresetName[] = ['beach', 'river', 'damBreak', 'mountain', 'island', 'sandbox', 'erosionCanyon'];
 
 type Builder = (grid: number, p: TerrainParams) => TerrainData;
 

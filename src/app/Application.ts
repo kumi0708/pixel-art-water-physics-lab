@@ -8,7 +8,8 @@ import { GpuReadback } from '../core/GpuReadback';
 import { ResourceManager } from '../core/ResourceManager';
 import { WaterSimulation } from '../simulation/WaterSimulation';
 import { computeBalance } from '../simulation/cpu/CpuReferenceSim';
-import { generateTerrain, PRESET_LABELS } from '../terrain/TerrainPresets';
+import { generateTerrain, presetLabel } from '../terrain/TerrainPresets';
+import { t, onLanguageChange } from '../i18n/i18n';
 import type { TerrainData } from '../terrain/TerrainData';
 import { TerrainMesh } from '../terrain/TerrainMesh';
 import { WaterMesh } from '../water/WaterMesh';
@@ -20,7 +21,7 @@ import { createSceneUniforms, type SceneUniforms } from '../rendering/SceneUnifo
 import { WorldPicking } from '../interaction/WorldPicking';
 import { InputController } from '../interaction/InputController';
 import { BrushController } from '../interaction/BrushController';
-import { FlowArrows, debugViewInfo } from '../debug/DebugRenderer';
+import { FlowArrows, debugViewInfo, debugViewLegend } from '../debug/DebugRenderer';
 import { PerformanceMonitor } from '../debug/PerformanceMonitor';
 import { ControlPanel } from '../ui/ControlPanel';
 import { StatusBar } from '../ui/StatusBar';
@@ -146,7 +147,9 @@ export class Application {
     this.buildWorld();
     this.resetCamera();
     this.panel.refresh();
-    for (const w of this.caps.warnings) this.flash(w, 10);
+    for (const w of this.caps.warnings) this.flash(t(w), 10);
+    // 表示言語が変わったら設定パネルを作り直す（ステータスバーは毎フレーム書き直すので自動で追従する）
+    onLanguageChange(() => this.panel.rebuild());
     canvas.addEventListener('webglcontextlost', this.onContextLost, false);
     canvas.addEventListener('webglcontextrestored', this.onContextRestored, false);
   }
@@ -236,7 +239,7 @@ export class Application {
     this.buildWorld();
     if (!keepCamera) this.resetCamera();
     this.panel.refresh();
-    this.flash(`${PRESET_LABELS[this.settings.terrain.preset]}（seed ${this.settings.terrain.seed}, ${this.settings.simulation.grid}²）を生成しました`);
+    this.flash(t('flash.generated', { preset: presetLabel(this.settings.terrain.preset), seed: this.settings.terrain.seed, grid: this.settings.simulation.grid }));
   }
 
   private resetCamera(): void {
@@ -260,11 +263,11 @@ export class Application {
   private removeDam(): void {
     const dam = this.world.data.dam;
     if (!dam) {
-      this.flash('このプリセットにはダムがありません');
+      this.flash(t('flash.noDam'));
       return;
     }
     this.world.sim.flattenRect(dam.x0, dam.z0, dam.x1, dam.z1, dam.floor);
-    this.flash('ダムを撤去しました');
+    this.flash(t('flash.damRemoved'));
   }
 
   /** キャンバス上の CSS 座標 → ワールド座標 */
@@ -408,13 +411,13 @@ export class Application {
     // まず描画解像度、次に物理グリッドを下げる
     if (s.rendering.resolutionHeight === 0 || s.rendering.resolutionHeight > 360) {
       s.rendering.resolutionHeight = 360;
-      this.flash('性能不足のため描画解像度を 640×360 に下げました', 6);
+      this.flash(t('flash.degradeRes'), 6);
     } else {
       const idx = QUALITY_ORDER.indexOf(s.simulation.quality);
       if (idx <= 0) return;
       const next = QUALITY_ORDER[idx - 1];
       this.applyQuality(next, false);
-      this.flash(`性能不足のため品質を ${QUALITY_PRESETS[next].label} に下げました（グリッド変更でリセット）`, 8);
+      this.flash(t('flash.degradeQuality', { quality: t(`quality.${next}`) }), 8);
     }
     this.panel.refresh();
   }
@@ -488,23 +491,23 @@ export class Application {
     const p = this.panel;
     p.setStat('fps', st.fps.toFixed(1));
     p.setStat('frame', `${st.frameMs.toFixed(2)} ms`);
-    p.setStat('steps', `${this.perf.stepsLastFrame} / frame（計 ${st.stepCount}）`);
+    p.setStat('steps', t('stat.stepsValue', { n: this.perf.stepsLastFrame, total: st.stepCount }));
     p.setStat('physics', `${st.physicsHz.toFixed(0)} Hz / ${(dtPhys * 1000).toFixed(2)} ms`);
-    p.setStat('cfl', st.readbackTime >= 0 ? cfl.toFixed(3) : '（読み戻し待ち）');
-    p.setStat('grid', `${w.sim.grid} × ${w.sim.grid}（${w.sim.cell.toFixed(3)} m）`);
+    p.setStat('cfl', st.readbackTime >= 0 ? cfl.toFixed(3) : t('stat.waiting'));
+    p.setStat('grid', `${w.sim.grid} × ${w.sim.grid} (${w.sim.cell.toFixed(3)} m)`);
     p.setStat('render', `${L.width} × ${L.height} ×${L.scale}`);
     if (s.debug.stats && st.readbackTime >= 0) {
       p.setStat('water', `${st.totalWater.toFixed(2)} m³`);
-      p.setStat('waterBalance', `${st.waterError.toExponential(2)} m³（${((100 * st.waterError) / Math.max(st.totalWater, 1e-6)).toFixed(4)}%）`);
+      p.setStat('waterBalance', `${st.waterError.toExponential(2)} m³ (${((100 * st.waterError) / Math.max(st.totalWater, 1e-6)).toFixed(4)}%)`);
       p.setStat('sources', `${st.seaFlux.toFixed(1)} / ${st.riverFlux.toFixed(1)} / ${st.otherFlux.toFixed(1)} m³`);
-      p.setStat('sediment', `河床 ${st.totalSediment.toFixed(1)} m³ / 浮遊 ${st.suspended.toFixed(3)} m³`);
+      p.setStat('sediment', t('stat.sedimentValue', { bed: st.totalSediment.toFixed(1), sus: st.suspended.toFixed(3) }));
       p.setStat('sedBalance', `${st.sedimentError.toExponential(2)} m³`);
-      p.setStat('depth', `${st.maxDepth.toFixed(2)} m / ${st.maxSpeed.toFixed(2)} m/s${st.finite ? '' : '（NaN!）'}`);
+      p.setStat('depth', `${st.maxDepth.toFixed(2)} m / ${st.maxSpeed.toFixed(2)} m/s${st.finite ? '' : ' (NaN!)'}`);
     } else if (!s.debug.stats) {
-      for (const k of ['water', 'waterBalance', 'sources', 'sediment', 'sedBalance', 'depth']) p.setStat(k, '（無効）');
+      for (const k of ['water', 'waterBalance', 'sources', 'sediment', 'sedBalance', 'depth']) p.setStat(k, t('stat.disabled'));
     }
     p.setStat('gpu', this.caps.gpuName);
-    p.setStat('format', `${this.caps.stateTypeName}（FBO ${this.caps.floatFramebufferComplete ? 'OK' : 'NG'}）`);
+    p.setStat('format', `${this.caps.stateTypeName} (FBO ${this.caps.floatFramebufferComplete ? 'OK' : 'NG'})`);
     p.setStat(
       'ext',
       Object.entries(this.caps.extensions)
@@ -517,12 +520,14 @@ export class Application {
     sb.set('gpu', `GPU ${this.caps.stateTypeName}`, this.caps.stateTypeName !== 'Float32');
     sb.set('grid', `Grid ${w.sim.grid}² / Render ${L.width}×${L.height}`);
     const slow = this.clock.saturated;
-    sb.set('physics', `Physics ${st.physicsHz.toFixed(0)} Hz（目標 ${Math.round(1 / dtPhys * s.simulation.speed)}）${slow ? ' 実時間より遅延' : ''}`, slow);
+    sb.set('physics', t('status.physics', { hz: st.physicsHz.toFixed(0), target: Math.round((1 / dtPhys) * s.simulation.speed) }) + (slow ? t('status.slow') : ''), slow);
     this.statusTimer -= dt;
     let msg = this.statusTimer > 0 ? this.statusMessage : '';
     if (!msg) {
       const view = debugViewInfo(s.debug.view);
-      msg = `${s.simulation.playing ? '▶' : '⏸'} t=${w.sim.time.toFixed(1)} s ・ ${PRESET_LABELS[s.terrain.preset]} ・ 侵食 ${s.sim.erosionEnabled ? `ON ×${s.sim.morphFactor}` : 'OFF'}${view.legend ? ` ・ ${view.legend}` : ''}`;
+      const legend = debugViewLegend(view);
+      const erosion = s.sim.erosionEnabled ? t('status.erosionOn', { m: s.sim.morphFactor }) : t('status.erosionOff');
+      msg = `${s.simulation.playing ? '▶' : '⏸'} t=${w.sim.time.toFixed(1)} s · ${presetLabel(s.terrain.preset)} · ${erosion}${legend ? ` · ${legend}` : ''}`;
     }
     sb.set('status', msg);
   }
@@ -531,7 +536,7 @@ export class Application {
   private onContextLost = (e: Event): void => {
     e.preventDefault();
     this.contextLost = true;
-    this.flash('WebGL コンテキストが失われました。復帰を待っています…', 999);
+    this.flash(t('flash.contextLost'), 999);
   };
 
   private onContextRestored = (): void => {
@@ -540,7 +545,7 @@ export class Application {
     this.world.resources.disposeAll();
     this.buildWorld();
     this.timer.reset();
-    this.flash('WebGL コンテキストが復帰しました（シミュレーションは初期状態に戻りました）', 6);
+    this.flash(t('flash.contextRestored'), 6);
   };
 
   /** 検証用：ワールド座標から見た状態 */

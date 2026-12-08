@@ -89,6 +89,7 @@ src/
   objects/    RockGenerator, PlantGenerator, PropMesh, AnimalGeometry, AnimalGroup, AnimalSystem（浜の生き物）, SeaLifeGeometry, SeaLifeSystem（海の生き物）
   debug/      DebugRenderer（カラーマップ・流向矢印）, PerformanceMonitor
   ui/         ControlPanel, StatusBar
+  i18n/       表示文言（messages.ja.ts が既定・キーの正、messages.en.ts）、t()・言語切り替え（localStorage に保存）
 tests/        Vitest（CPU 参照実装）
 gpu-test.html + src/gpu-test.ts  ブラウザ上の GPU 物理テスト（CPU 参照との数値比較を含む）
 ```

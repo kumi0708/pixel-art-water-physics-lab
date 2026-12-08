@@ -1,6 +1,7 @@
 // エントリーポイント
 import './styles/main.css';
 import { Application } from './app/Application';
+import { getLanguage, onLanguageChange, setLanguage, t } from './i18n/i18n';
 
 function showFatal(message: string): void {
   const el = document.getElementById('fatal');
@@ -22,12 +23,36 @@ function setupPanelToggle(): void {
   button.addEventListener('click', () => set(app.classList.contains('panel-collapsed')));
 }
 
+/** HTML に直接書いてある文言（ヘッダー）を現在の言語に合わせる */
+function applyStaticTexts(): void {
+  document.documentElement.lang = getLanguage();
+  const subtitle = document.getElementById('subtitle');
+  if (subtitle) subtitle.textContent = t('app.subtitle');
+  const settings = document.getElementById('panel-toggle');
+  if (settings) settings.textContent = t('app.settings');
+  document.getElementById('panel')?.setAttribute('aria-label', t('app.panelLabel'));
+  const lang = document.getElementById('lang-toggle');
+  if (lang) {
+    // ボタンには「切り替え先」の言語名を、その言語で表示する
+    lang.textContent = t('app.language');
+    lang.title = t('app.languageTitle');
+    lang.setAttribute('lang', getLanguage() === 'ja' ? 'en' : 'ja');
+  }
+}
+
+function setupLanguageToggle(): void {
+  applyStaticTexts();
+  onLanguageChange(applyStaticTexts);
+  document.getElementById('lang-toggle')?.addEventListener('click', () => setLanguage(getLanguage() === 'ja' ? 'en' : 'ja'));
+}
+
 function main(): void {
+  setupLanguageToggle();
   setupPanelToggle();
   const canvas = document.getElementById('view') as HTMLCanvasElement;
   const probe = document.createElement('canvas').getContext('webgl2');
   if (!probe) {
-    showFatal('このブラウザは WebGL2 に対応していないため、シミュレーションを実行できません。');
+    showFatal(t('fatal.noWebgl2'));
     return;
   }
   try {
@@ -37,7 +62,7 @@ function main(): void {
     (window as unknown as { __app: Application }).__app = app;
   } catch (e) {
     console.error(e);
-    showFatal(`初期化に失敗しました: ${e instanceof Error ? e.message : String(e)}`);
+    showFatal(t('fatal.init', { error: e instanceof Error ? e.message : String(e) }));
   }
 }
 

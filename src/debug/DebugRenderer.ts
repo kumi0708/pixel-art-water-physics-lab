@@ -1,5 +1,6 @@
 // デバッグ可視化：表示モードの切り替え（カラーマップ・ヒートマップ）と、GPU インスタンス描画の流向矢印
 import * as THREE from 'three';
+import { t, type MessageKey } from '../i18n/i18n';
 import type { DebugView } from '../app/Settings';
 import { createSceneMaterial, type SceneUniforms } from '../rendering/SceneUniforms';
 import arrowVert from '../shaders/objects/arrow.vert?raw';
@@ -7,26 +8,36 @@ import arrowFrag from '../shaders/objects/arrow.frag?raw';
 
 export interface DebugViewInfo {
   id: DebugView;
-  label: string;
   mode: number;
   range: [number, number];
-  legend: string;
+  /** 凡例を表示するか（文言は legend.<id> を t() で引く） */
+  hasLegend: boolean;
   arrows: boolean;
 }
 
 export const DEBUG_VIEWS: DebugViewInfo[] = [
-  { id: 'final', label: 'Final Render', mode: 0, range: [0, 1], legend: '', arrows: false },
-  { id: 'waterDepth', label: 'Water Depth', mode: 1, range: [0, 2.5], legend: '水深 0 – 2.5 m（turbo）', arrows: false },
-  { id: 'surfaceHeight', label: 'Water Surface Height', mode: 2, range: [-0.6, 1.2], legend: '水面高 −0.6 – 1.2 m', arrows: false },
-  { id: 'terrainHeight', label: 'Terrain Height', mode: 3, range: [-2.5, 5], legend: '地形高 −2.5 – 5 m', arrows: false },
-  { id: 'flowVelocity', label: 'Flow Velocity', mode: 4, range: [0, 3], legend: '流速 0 – 3 m/s ＋ 矢印', arrows: true },
-  { id: 'flowDirection', label: 'Flow Direction', mode: 5, range: [0, 1.5], legend: '色相 = 流向、彩度 = 流速（1.5 m/s で最大）＋ 矢印', arrows: true },
-  { id: 'foam', label: 'Foam', mode: 6, range: [0, 1], legend: '泡 0 – 1', arrows: false },
-  { id: 'sediment', label: 'Sediment', mode: 7, range: [0, 0.01], legend: '浮遊土砂（実量）0 – 1 cm', arrows: false },
-  { id: 'erosion', label: 'Erosion', mode: 8, range: [0, 0.3], legend: '累積侵食量 0 – 30 cm（青）', arrows: false },
-  { id: 'deposition', label: 'Deposition', mode: 9, range: [0, 0.3], legend: '累積堆積量 0 – 30 cm（赤）', arrows: false },
-  { id: 'bedrock', label: 'Bedrock', mode: 10, range: [0, 3], legend: '岩盤までの砂の厚さ 0 – 3 m（灰 = 露出）', arrows: false },
+  { id: 'final', mode: 0, range: [0, 1], hasLegend: false, arrows: false },
+  { id: 'waterDepth', mode: 1, range: [0, 2.5], hasLegend: true, arrows: false },
+  { id: 'surfaceHeight', mode: 2, range: [-0.6, 1.2], hasLegend: true, arrows: false },
+  { id: 'terrainHeight', mode: 3, range: [-2.5, 5], hasLegend: true, arrows: false },
+  { id: 'flowVelocity', mode: 4, range: [0, 3], hasLegend: true, arrows: true },
+  { id: 'flowDirection', mode: 5, range: [0, 1.5], hasLegend: true, arrows: true },
+  { id: 'foam', mode: 6, range: [0, 1], hasLegend: true, arrows: false },
+  { id: 'sediment', mode: 7, range: [0, 0.01], hasLegend: true, arrows: false },
+  { id: 'erosion', mode: 8, range: [0, 0.3], hasLegend: true, arrows: false },
+  { id: 'deposition', mode: 9, range: [0, 0.3], hasLegend: true, arrows: false },
+  { id: 'bedrock', mode: 10, range: [0, 3], hasLegend: true, arrows: false },
 ];
+
+/** 表示名（現在の言語） */
+export function debugViewLabel(id: DebugView): string {
+  return t(`view.${id}` as MessageKey);
+}
+
+/** 凡例（現在の言語）。無ければ空文字 */
+export function debugViewLegend(v: DebugViewInfo): string {
+  return v.hasLegend ? t(`legend.${v.id}` as MessageKey) : '';
+}
 
 export function debugViewInfo(id: DebugView): DebugViewInfo {
   return DEBUG_VIEWS.find((v) => v.id === id) ?? DEBUG_VIEWS[0];

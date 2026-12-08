@@ -1,5 +1,6 @@
 // WebGLRenderer の生成と WebGL2 機能検査（浮動小数点 RenderTarget の可否を実際に確かめる）
 import * as THREE from 'three';
+import type { MessageKey } from '../i18n/i18n';
 import { createStateTarget } from '../simulation/PingPongTarget';
 
 export interface GpuCapabilities {
@@ -13,7 +14,8 @@ export interface GpuCapabilities {
   floatPrecisionOk: boolean;
   maxTextureSize: number;
   gpuName: string;
-  warnings: string[];
+  /** 表示言語に依存しないよう、メッセージキーで持つ */
+  warnings: MessageKey[];
 }
 
 const EXTENSIONS = [
@@ -93,7 +95,7 @@ export function detectCapabilities(renderer: THREE.WebGLRenderer): GpuCapabiliti
   const webgl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
   const extensions: Record<string, boolean> = {};
   for (const name of EXTENSIONS) extensions[name] = !!gl.getExtension(name);
-  const warnings: string[] = [];
+  const warnings: MessageKey[] = [];
 
   let gpuName = 'unknown';
   if (extensions.WEBGL_debug_renderer_info) {
@@ -119,12 +121,12 @@ export function detectCapabilities(renderer: THREE.WebGLRenderer): GpuCapabiliti
     if (halfFloatFramebufferComplete) {
       stateType = THREE.HalfFloatType;
       stateTypeName = 'HalfFloat';
-      warnings.push('Float32 の RenderTarget が使えないため HalfFloat で計算します。微小な波の消失・水量誤差が増える可能性があります。');
+      warnings.push('warn.halfFloat');
     } else {
-      warnings.push('浮動小数点の RenderTarget に対応していません。シミュレーションは正しく動作しません。');
+      warnings.push('warn.noFloat');
     }
   }
-  if (!webgl2) warnings.push('WebGL2 が利用できません。');
+  if (!webgl2) warnings.push('warn.noWebgl2');
 
   return {
     webgl2,
